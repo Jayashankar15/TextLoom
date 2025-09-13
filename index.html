@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Readable Summarizer Pro + Paraphraser</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad:true });
+</script>
+<style>
+:root {
+  --primary-color: #3B82F6;
+  --secondary-color: #10B981;
+  --bg-light: #F3F4F6;
+  --bg-dark: #111827;
+  --card-bg: #FFFFFF;
+  --card-bg-dark: #1F2937;
+  --text-light: #1F2937;
+  --text-dark: #F3F4F6;
+}
+
+/* Body themes */
+body[data-theme="light"] { background-color: var(--bg-light); color: var(--text-light);}
+body[data-theme="dark"] { background-color: var(--bg-dark); color: var(--text-dark);}
+
+/* Cards */
+.card { background-color: var(--card-bg); border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.06); transition: all 0.3s ease;}
+body[data-theme="dark"] .card { background-color: var(--card-bg-dark);}
+
+/* Buttons */
+button { font-weight: 600; transition: all 0.2s ease;}
+button:hover { transform: scale(1.03);}
+
+/* Summary points */
+.summary-point { background: #EFF6FF; border-left: 4px solid var(--primary-color); padding: 1rem; border-radius: 10px; margin-bottom: 0.5rem; line-height: 1.6; display:flex; align-items:center; gap:0.5rem; font-size:1rem; cursor:default; }
+body[data-theme="dark"] .summary-point { background:#1E3A8A; color:#F3F4F6; }
+
+/* Output / Resizable */
+#output { display:flex; flex-direction:column; resize: vertical; overflow:auto; max-height:400px; }
+
+/* Diagram container */
+#diagram { background-color:#F0FDF4; padding:1rem; border-radius:12px; border:1px solid #D1FAE5; overflow-x:auto; }
+
+/* Mermaid nodes with style */
+.mermaid .node rect { fill:#A7F3D0; stroke:#10B981; stroke-width:2px; rx:12; ry:12; }
+.mermaid .edgeLabel tspan { fill:#065F46; font-weight:500; font-size:14px;}
+</style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start p-6 transition-colors duration-300">
+
+<header class="w-full flex justify-between items-center mb-6">
+<h1 class="text-3xl font-bold text-blue-600">Readable Summarizer Pro</h1>
+<button onclick="toggleTheme()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">Toggle Theme</button>
+</header>
+
+<div class="w-full max-w-2xl card p-6 mb-6">
+<textarea id="inputText" rows="6" placeholder="Paste your text here..." class="w-full p-3 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600 dark:placeholder-gray-400"></textarea>
+<div class="flex flex-wrap gap-4 mt-4">
+<button onclick="summarize()" class="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Summarize</button>
+<button onclick="paraphrase()" class="px-6 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">Paraphrase</button>
+<button onclick="clearStorage()" class="px-6 py-2 bg-red-600 text-white rounded hover:bg-red-700">Clear Saved</button>
+</div>
+</div>
+
+<div id="outputSection" class="w-full max-w-2xl hidden card p-6 space-y-4">
+<div class="flex justify-between items-center">
+<h2 class="text-xl font-semibold text-blue-600">Summary</h2>
+<div class="space-x-2">
+<button onclick="saveProgress()" class="px-4 py-1 bg-green-500 text-white rounded hover:bg-green-600">Save</button>
+<button onclick="exportContent()" class="px-4 py-1 bg-indigo-500 text-white rounded hover:bg-indigo-600">Export</button>
+</div>
+</div>
+<div id="output"></div>
+
+<div class="flex justify-between items-center">
+<h3 class="text-lg font-semibold text-blue-600">Diagram</h3>
+<select id="diagramType" onchange="createDiagram()" class="p-2 border rounded dark:bg-gray-700 dark:text-gray-100">
+<option value="flowchart">Flowchart</option>
+<option value="mindmap">Mind Map</option>
+</select>
+</div>
+<div id="diagram"></div>
+</div>
+
+<footer class="w-full mt-10 text-center text-gray-600 dark:text-gray-400">
+© 2025 Readable Summarizer • Pro Design
+</footer>
+
+<script>
+function toggleTheme(){
+  const body = document.body;
+  body.setAttribute('data-theme', body.getAttribute('data-theme')==='light'?'dark':'light');
+}
+
+function saveProgress(){
+  const text = Array.from(document.querySelectorAll('.summary-point')).map(el=>el.textContent).join("\n");
+  localStorage.setItem('savedSummary', text);
+  alert("Summary saved!");
+}
+
+window.onload=function(){
+  const saved=localStorage.getItem('savedSummary');
+  if(saved){
+    document.getElementById('output').innerHTML = saved.split('\n').map(s=>`<div class="summary-point">• ${s}</div>`).join("");
+    document.getElementById('outputSection').classList.remove('hidden');
+    createDiagram();
+  }
+}
+
+function clearStorage(){
+  localStorage.removeItem('savedSummary');
+  alert("Saved summary cleared!");
+}
+
+function exportContent(){
+  const text = Array.from(document.querySelectorAll('.summary-point')).map(el=>el.textContent).join("\n");
+  const blob = new Blob([text], { type:"text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download="summary.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function summarize(){
+  const input=document.getElementById('inputText').value.trim();
+  if(!input){alert("Please enter text!"); return;}
+  const output=document.getElementById('output');
+  document.getElementById('outputSection').classList.remove('hidden');
+
+  const sentences=input.match(/[^.!?]+[.!?]+/g)||[input];
+  const words=input.toLowerCase().match(/\b\w+\b/g)||[];
+  const freq={};
+  words.forEach(w=>{ if(w.length>3) freq[w]=(freq[w]||0)+1; });
+
+  const ranked=sentences.map(s=>{
+    const score=Object.keys(freq).reduce((sum,word)=>s.toLowerCase().includes(word)?sum+freq[word]:sum,0);
+    return {sentence:s.trim(), score};
+  }).sort((a,b)=>b.score-a.score);
+
+  const top=ranked.slice(0,5).map(i=>i.sentence);
+  output.innerHTML = top.map(s=>`<div class="summary-point">• ${s}</div>`).join("");
+  createDiagram();
+}
+
+function paraphrase(){
+  const points = Array.from(document.querySelectorAll('.summary-point')).map(el=>el.textContent.replace('• ',''));
+  if(points.length===0){ alert("No summary to paraphrase!"); return; }
+
+  // Placeholder: basic word shuffling / simple reword
+  const paraphrased = points.map(p=>p.replace(/\b(is|are|was|were|will|can|should)\b/gi,'')).map(p=>p.trim());
+  const output = document.getElementById('output');
+  output.innerHTML = paraphrased.map(s=>`<div class="summary-point">• ${s}</div>`).join("");
+  createDiagram();
+}
+
+function createDiagram(){
+  const diagram=document.getElementById('diagram');
+  const type=document.getElementById('diagramType').value;
+  const summary=Array.from(document.querySelectorAll('.summary-point')).map(el=>el.textContent.replace('• ',''));
+  if(summary.length===0){ diagram.innerHTML="No diagram available."; return; }
+
+  let chart="";
+  if(type==="flowchart"){
+    chart="graph TD\n";
+    summary.forEach((line,idx)=>{
+      const node=String.fromCharCode(65+idx);
+      chart+=`${node}[${sanitize(line)}]`;
+      if(idx<summary.length-1){ chart+=` --> ${String.fromCharCode(65+idx+1)}`; }
+    });
+  }else if(type==="mindmap"){
+    chart="graph TD\nA[Main Topic]";
+    summary.forEach((line,idx)=>{
+      const node=String.fromCharCode(66+idx);
+      chart+=`\nA --> ${node}[${sanitize(line)}]`;
+    });
+  }
+  diagram.innerHTML=`<div class="mermaid">${chart}</div>`;
+  mermaid.init(undefined, diagram.querySelectorAll(".mermaid"));
+}
+
+function sanitize(text){ return text.replace(/[\[\]]/g,''); }
+</script>
+
+</body>
+</html>
